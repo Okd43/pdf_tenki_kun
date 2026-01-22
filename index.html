@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF転記くん</title>
+    <!-- Google Fonts: Noto Sans JP -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PDF.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <!-- Tesseract.js -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: #f1f5f9;
+        }
+        /* アニメーション関連 */
+        .copy-feedback {
+            animation: flash 0.4s ease;
+        }
+        @keyframes flash {
+            0% { background-color: #10b981; color: white; transform: scale(1.05); }
+            100% { background-color: transparent; transform: scale(1); }
+        }
+        .loading-spinner {
+            border: 3px solid #e2e8f0;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        /* サイドメニューのスライド */
+        #sideMenu {
+            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .menu-open #sideMenu {
+            transform: translateX(0);
+        }
+        .menu-closed #sideMenu {
+            transform: translateX(-100%);
+        }
+        #menuOverlay {
+            transition: opacity 0.3s ease;
+        }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <!-- サイドメニュー（ハンバーガーメニュー） -->
+    <div id="menuOverlay" class="fixed inset-0 bg-black/50 z-40 hidden opacity-0" onclick="toggleMenu()"></div>
+    <aside id="sideMenu" class="fixed top-0 left-0 h-full w-80 bg-white z-50 shadow-2xl -translate-x-full overflow-y-auto">
+        <div class="p-6 border-b flex justify-between items-center bg-slate-50">
+            <h2 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                アプリ説明書
+            </h2>
+            <button onclick="toggleMenu()" class="p-2 hover:bg-slate-200 rounded-full transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+            </button>
+        </div>
+        
+        <div class="p-6 space-y-8">
+            <!-- セクション: 重要 -->
+            <section>
+                <h3 class="text-xs font-bold text-red-500 uppercase tracking-wider mb-3">重要事項</h3>
+                <div class="bg-red-50 p-3 rounded-lg border border-red-100">
+                    <p class="text-xs text-red-700 leading-relaxed font-medium">
+                        【初回起動時の注意】<br>
+                        本アプリはブラウザ内でOCR処理を行うため、初回の解析時に約10MB〜25MBの日本語学習データをダウンロードします。通信環境により数分かかる場合がありますが、一度読み込めば次回以降はオフラインに近い速度で動作します。
+                    </p>
+                </div>
+            </section>
+
+            <!-- セクション: 使い方 -->
+            <section>
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">使い方</h3>
+                <ul class="space-y-4">
+                    <li class="flex gap-3">
+                        <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">1</span>
+                        <div>
+                            <p class="text-sm font-bold text-slate-700">読み取り設定を選択</p>
+                            <p class="text-xs text-slate-500 mt-1">横書きか縦書き（jpn_vert）を選択します。文書の向きに合わせると精度が向上します。</p>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</span>
+                        <div>
+                            <p class="text-sm font-bold text-slate-700">ファイルを読み込む</p>
+                            <p class="text-xs text-slate-500 mt-1">PDF（1ページ目）または画像ファイルをドラッグ＆ドロップしてください。</p>
+                        </div>
+                    </li>
+                    <li class="flex gap-3">
+                        <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</span>
+                        <div>
+                            <p class="text-sm font-bold text-slate-700">転記・保存</p>
+                            <p class="text-xs text-slate-500 mt-1">抽出されたテキストの横にある「COPY」ボタンで個別に、または上部の「TSVコピー」でExcel用に一括取得できます。</p>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <!-- セクション: セキュリティ -->
+            <section>
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">セキュリティ</h3>
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    本アプリは「ローカル完結型」です。選択したPDFや画像データがサーバーに送信されることはありません。機密性の高い書類も安心して処理いただけます。
+                </p>
+            </section>
+        </div>
+        <div class="p-6 text-center">
+            <p class="text-[10px] text-slate-300">PDF転記くん v2.0</p>
+        </div>
+    </aside>
+
+    <!-- メインナビゲーションバー -->
+    <nav class="bg-white border-b sticky top-0 z-30 px-4 md:px-8 py-3 flex justify-between items-center shadow-sm">
+        <div class="flex items-center gap-4">
+            <button onclick="toggleMenu()" class="p-2 hover:bg-slate-100 rounded-lg text-slate-600 transition-colors">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg>
+            </button>
+            <div class="flex items-center gap-2">
+                <div class="bg-blue-600 p-1.5 rounded-lg">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                </div>
+                <h1 class="text-lg font-bold text-slate-800 tracking-tight">PDF転記くん</h1>
+            </div>
+        </div>
+        <div id="statusIndicator" class="hidden sm:block text-[10px] font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-500 uppercase">
+            Standby
+        </div>
+    </nav>
+
+    <div class="max-w-6xl mx-auto p-4 md:p-8">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- 設定パネル -->
+            <aside class="lg:col-span-4 space-y-6">
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <div class="px-6 py-4 border-b bg-slate-50">
+                        <h2 class="text-sm font-bold text-slate-700">解析設定</h2>
+                    </div>
+                    <div class="p-6 space-y-6">
+                        <!-- 書き方向 -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-3 uppercase tracking-wider">読み取りモード</label>
+                            <div class="flex p-1 bg-slate-100 rounded-xl">
+                                <button id="modeHorizontal" onclick="setMode('jpn+eng')" class="flex-1 py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-blue-600 transition-all">横書き</button>
+                                <button id="modeVertical" onclick="setMode('jpn_vert')" class="flex-1 py-2 text-xs font-bold rounded-lg text-slate-500 transition-all">縦書き</button>
+                            </div>
+                        </div>
+
+                        <!-- 整形オプション -->
+                        <div>
+                            <label class="block text-xs font-bold text-slate-400 mb-3 uppercase tracking-wider">テキスト整形</label>
+                            <div class="space-y-3">
+                                <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors">
+                                    <span class="text-xs font-medium text-slate-700">日本語間の空白を削除</span>
+                                    <input type="checkbox" id="removeSpaces" checked class="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500">
+                                </label>
+                                <label class="flex items-center justify-between p-3 bg-slate-50 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors">
+                                    <span class="text-xs font-medium text-slate-700">漢数字を算用数字に変換</span>
+                                    <input type="checkbox" id="convertKanjiNum" class="w-4 h-4 text-blue-600 border-slate-300 rounded focus:ring-blue-500">
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ファイル入力 -->
+                <div id="dropZone" class="bg-white border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50 transition-all group">
+                    <input type="file" id="fileInput" accept="application/pdf,image/*" class="hidden">
+                    <div class="w-16 h-16 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-8 h-8 text-slate-400 group-hover:text-blue-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" /></svg>
+                    </div>
+                    <p class="text-sm font-bold text-slate-700">PDF / 画像を選択</p>
+                    <p class="text-[10px] text-slate-400 mt-1 uppercase">Drop file here or click</p>
+                </div>
+
+                <!-- プレビュー表示 -->
+                <div id="previewWrapper" class="hidden space-y-2">
+                    <p class="text-[10px] font-bold text-slate-400 uppercase ml-1">Live Preview</p>
+                    <div class="bg-white p-2 rounded-2xl shadow-sm border border-slate-200">
+                        <canvas id="pdfCanvas" class="w-full h-auto rounded-xl"></canvas>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- メイン解析エリア -->
+            <main class="lg:col-span-8 space-y-6">
+                <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 px-1">
+                    <div>
+                        <h2 class="text-xl font-bold text-slate-800">抽出結果</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">履歴はブラウザに一時保存されます（最大50件）</p>
+                    </div>
+                    <div class="flex gap-2 w-full sm:w-auto">
+                        <button onclick="copyAllAsTSV()" class="flex-1 sm:flex-none px-5 py-2.5 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                            TSV一括コピー
+                        </button>
+                        <button onclick="clearHistory()" class="px-4 py-2.5 bg-white border border-slate-200 text-slate-500 text-xs font-bold rounded-xl hover:bg-red-50 hover:text-red-500 transition-colors">
+                            クリア
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 結果リスト -->
+                <div id="resultList" class="space-y-3">
+                    <div id="emptyState" class="bg-white p-20 text-center rounded-3xl border border-slate-200">
+                        <div class="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-10 h-10 text-slate-200" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg>
+                        </div>
+                        <p class="text-slate-400 text-sm font-medium">解析データがありません</p>
+                    </div>
+                </div>
+
+                <!-- 解析ローダー -->
+                <div id="loader" class="hidden bg-white p-10 rounded-3xl border border-blue-100 shadow-sm flex flex-col items-center gap-4">
+                    <div class="loading-spinner"></div>
+                    <div class="text-center">
+                        <p id="loadingMsg" class="text-sm font-bold text-slate-700">OCRエンジン準備中...</p>
+                        <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-widest">Processing in browser</p>
+                    </div>
+                    <div class="w-full max-w-xs bg-slate-100 h-2 rounded-full overflow-hidden">
+                        <div id="progressBar" class="bg-blue-600 h-full transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- 通知トースト -->
+    <div id="toast" class="fixed bottom-10 left-1/2 -translate-x-1/2 bg-slate-800 text-white px-8 py-3 rounded-2xl text-xs font-bold shadow-2xl opacity-0 transition-opacity pointer-events-none z-[60]">
+        コピーしました
+    </div>
+
+    <script>
+        // 設定
+        const pdfjsLib = window['pdfjs-dist/build/pdf'];
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+        let currentLang = 'jpn+eng';
+        let history = JSON.parse(localStorage.getItem('pdf_trans_history_v2') || '[]');
+
+        // UI
+        const sideMenu = document.getElementById('sideMenu');
+        const overlay = document.getElementById('menuOverlay');
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+        const resultList = document.getElementById('resultList');
+        const emptyState = document.getElementById('emptyState');
+        const loader = document.getElementById('loader');
+        const loadingMsg = document.getElementById('loadingMsg');
+        const progressBar = document.getElementById('progressBar');
+        const statusIndicator = document.getElementById('statusIndicator');
+
+        // ハンバーガーメニュー制御
+        function toggleMenu() {
+            const isOpen = document.body.classList.contains('menu-open');
+            if (isOpen) {
+                document.body.classList.remove('menu-open');
+                document.body.classList.add('menu-closed');
+                overlay.classList.add('hidden');
+                overlay.classList.replace('opacity-100', 'opacity-0');
+            } else {
+                document.body.classList.remove('menu-closed');
+                document.body.classList.add('menu-open');
+                overlay.classList.remove('hidden');
+                setTimeout(() => overlay.classList.replace('opacity-0', 'opacity-100'), 10);
+            }
+        }
+
+        // ページ読み込み時に履歴表示
+        window.onload = renderHistory;
+
+        // モード切替
+        function setMode(mode) {
+            currentLang = mode;
+            const btnH = document.getElementById('modeHorizontal');
+            const btnV = document.getElementById('modeVertical');
+            if (mode === 'jpn_vert') {
+                btnV.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-blue-600';
+                btnH.className = 'flex-1 py-2 text-xs font-bold rounded-lg text-slate-500';
+            } else {
+                btnH.className = 'flex-1 py-2 text-xs font-bold rounded-lg bg-white shadow-sm text-blue-600';
+                btnV.className = 'flex-1 py-2 text-xs font-bold rounded-lg text-slate-500';
+            }
+        }
+
+        // ファイル処理
+        dropZone.onclick = () => fileInput.click();
+        dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('bg-blue-50', 'border-blue-400'); };
+        dropZone.ondragleave = () => dropZone.classList.remove('bg-blue-50', 'border-blue-400');
+        dropZone.ondrop = (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('bg-blue-50', 'border-blue-400');
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        };
+        fileInput.onchange = (e) => {
+            if (e.target.files.length) handleFile(e.target.files[0]);
+        };
+
+        async function handleFile(file) {
+            try {
+                toggleLoader(true);
+                statusIndicator.innerText = "PROCESSING";
+                statusIndicator.classList.replace('bg-slate-100', 'bg-blue-100');
+                statusIndicator.classList.replace('text-slate-500', 'text-blue-600');
+
+                let img;
+                if (file.type === 'application/pdf') {
+                    img = await pdfToImage(file);
+                } else {
+                    img = await fileToDataURL(file);
+                }
+                await runOCR(img);
+            } catch (err) {
+                console.error(err);
+                showToast("エラー: 解析に失敗しました");
+            } finally {
+                toggleLoader(false);
+                statusIndicator.innerText = "STANDBY";
+                statusIndicator.classList.replace('bg-blue-100', 'bg-slate-100');
+                statusIndicator.classList.replace('text-blue-600', 'text-slate-500');
+            }
+        }
+
+        async function pdfToImage(file) {
+            loadingMsg.innerText = "PDFを展開中...";
+            const buffer = await file.arrayBuffer();
+            const pdf = await pdfjsLib.getDocument(buffer).promise;
+            const page = await pdf.getPage(1);
+            
+            const canvas = document.getElementById('pdfCanvas');
+            const ctx = canvas.getContext('2d');
+            const viewport = page.getViewport({ scale: 2.0 });
+
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+            document.getElementById('previewWrapper').classList.remove('hidden');
+
+            await page.render({ canvasContext: ctx, viewport: viewport }).promise;
+            return canvas.toDataURL('image/png');
+        }
+
+        function fileToDataURL(file) {
+            return new Promise(res => {
+                const r = new FileReader();
+                r.onload = (e) => res(e.target.result);
+                r.readAsDataURL(file);
+            });
+        }
+
+        async function runOCR(image) {
+            loadingMsg.innerText = "OCRエンジン準備中 (初回は時間がかかります)...";
+            const worker = await Tesseract.createWorker({
+                logger: m => {
+                    if (m.status === 'recognizing text') {
+                        progressBar.style.width = `${Math.round(m.progress * 100)}%`;
+                        loadingMsg.innerText = `解析中... ${Math.round(m.progress * 100)}%`;
+                    }
+                }
+            });
+
+            const lang = currentLang === 'jpn_vert' ? 'jpn_vert' : 'jpn+eng';
+            await worker.loadLanguage(lang);
+            await worker.initialize(lang);
+            
+            const { data: { lines } } = await worker.recognize(image);
+            
+            const cleaned = lines.map(l => processText(l.text.trim())).filter(t => t.length > 0);
+
+            if (cleaned.length > 0) {
+                history = [...cleaned, ...history].slice(0, 50);
+                saveHistory();
+                renderHistory();
+            } else {
+                showToast("文字を検出できませんでした");
+            }
+
+            await worker.terminate();
+        }
+
+        function processText(text) {
+            // 日本語間の不要な半角スペースを削除
+            if (document.getElementById('removeSpaces').checked) {
+                text = text.replace(/([ぁ-んァ-ヶー一-龠、。])\s+(?=[ぁ-んァ-ヶー一-龠、。])/g, '$1');
+            }
+            // 漢数字を算用数字に（簡易版）
+            if (document.getElementById('convertKanjiNum').checked) {
+                const map = {'一':'1','二':'2','三':'3','四':'4','五':'5','六':'6','七':'7','八':'8','九':'9','〇':'0'};
+                text = text.split('').map(c => map[c] || c).join('');
+            }
+            return text;
+        }
+
+        function renderHistory() {
+            if (history.length === 0) {
+                emptyState.classList.remove('hidden');
+                resultList.innerHTML = '';
+                resultList.appendChild(emptyState);
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            resultList.innerHTML = '';
+            history.forEach((t) => {
+                const card = document.createElement('div');
+                card.className = "bg-white p-5 rounded-2xl border border-slate-100 flex items-start justify-between group hover:border-blue-300 transition-all shadow-sm";
+                card.innerHTML = `
+                    <p class="text-slate-700 text-sm leading-relaxed flex-1 pr-4 whitespace-pre-wrap">${escapeHtml(t)}</p>
+                    <button onclick="copyText('${t.replace(/'/g, "\\'")}', this)" class="shrink-0 bg-slate-50 text-slate-400 hover:bg-blue-600 hover:text-white p-2.5 rounded-xl transition-all flex items-center gap-1.5 shadow-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" /></svg>
+                        <span class="text-[10px] font-bold">COPY</span>
+                    </button>
+                `;
+                resultList.appendChild(card);
+            });
+        }
+
+        function copyText(t, btn) {
+            const area = document.createElement('textarea');
+            area.value = t;
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand('copy');
+            document.body.removeChild(area);
+
+            btn.classList.add('copy-feedback');
+            showToast("クリップボードにコピーしました");
+            setTimeout(() => btn.classList.remove('copy-feedback'), 400);
+        }
+
+        function copyAllAsTSV() {
+            if (history.length === 0) return;
+            const tsv = history.join('\n');
+            const area = document.createElement('textarea');
+            area.value = tsv;
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand('copy');
+            document.body.removeChild(area);
+            showToast("全件をTSV形式でコピーしました");
+        }
+
+        function toggleLoader(show) {
+            loader.classList.toggle('hidden', !show);
+            if (show) progressBar.style.width = '0%';
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.innerText = msg;
+            toast.classList.replace('opacity-0', 'opacity-100');
+            setTimeout(() => toast.classList.replace('opacity-100', 'opacity-0'), 2500);
+        }
+
+        function clearHistory() {
+            history = [];
+            saveHistory();
+            renderHistory();
+            document.getElementById('previewWrapper').classList.add('hidden');
+        }
+
+        function saveHistory() {
+            localStorage.setItem('pdf_trans_history_v2', JSON.stringify(history));
+        }
+
+        function escapeHtml(str) {
+            const d = document.createElement('div');
+            d.textContent = str;
+            return d.innerHTML;
+        }
+    </script>
+</body>
+</html>
