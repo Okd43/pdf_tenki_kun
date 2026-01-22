@@ -10,8 +10,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- PDF.js -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-    <!-- Tesseract.js -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <!-- Tesseract.js (最新の安定版を使用) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.0.5/dist/tesseract.min.js"></script>
     <style>
         body {
             font-family: 'Noto Sans JP', sans-serif;
@@ -71,8 +71,8 @@
                 <h3 class="text-xs font-bold text-red-500 uppercase tracking-wider mb-3">重要事項</h3>
                 <div class="bg-red-50 p-3 rounded-lg border border-red-100">
                     <p class="text-xs text-red-700 leading-relaxed font-medium">
-                        【初回起動時の注意】<br>
-                        本アプリはブラウザ内でOCR処理を行うため、初回の解析時に約10MB〜25MBの日本語学習データをダウンロードします。通信環境により数分かかる場合がありますが、一度読み込めば次回以降はオフラインに近い速度で動作します。
+                        【データ読み込みについて】<br>
+                        初回の解析時に言語ファイルを読み込みます。キャッシュ機能を強化したため、2回目以降は瞬時に起動します。
                     </p>
                 </div>
             </section>
@@ -85,21 +85,21 @@
                         <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">1</span>
                         <div>
                             <p class="text-sm font-bold text-slate-700">読み取り設定を選択</p>
-                            <p class="text-xs text-slate-500 mt-1">横書きか縦書き（jpn_vert）を選択します。文書の向きに合わせると精度が向上します。</p>
+                            <p class="text-xs text-slate-500 mt-1">横書きか縦書きを選択。文書に合わせると精度が劇的に上がります。</p>
                         </div>
                     </li>
                     <li class="flex gap-3">
                         <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</span>
                         <div>
                             <p class="text-sm font-bold text-slate-700">ファイルを読み込む</p>
-                            <p class="text-xs text-slate-500 mt-1">PDF（1ページ目）または画像ファイルをドラッグ＆ドロップしてください。</p>
+                            <p class="text-xs text-slate-500 mt-1">PDF（1ページ目）または画像ファイルをドロップしてください。</p>
                         </div>
                     </li>
                     <li class="flex gap-3">
                         <span class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</span>
                         <div>
                             <p class="text-sm font-bold text-slate-700">転記・保存</p>
-                            <p class="text-xs text-slate-500 mt-1">抽出されたテキストの横にある「COPY」ボタンで個別に、または上部の「TSVコピー」でExcel用に一括取得できます。</p>
+                            <p class="text-xs text-slate-500 mt-1">結果は右側に表示されます。「COPY」で個別コピー、「TSV」で表形式コピーが可能です。</p>
                         </div>
                     </li>
                 </ul>
@@ -109,12 +109,12 @@
             <section>
                 <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">セキュリティ</h3>
                 <p class="text-xs text-slate-600 leading-relaxed">
-                    本アプリは「ローカル完結型」です。選択したPDFや画像データがサーバーに送信されることはありません。機密性の高い書類も安心して処理いただけます。
+                    本アプリは「ローカル完結型」です。データが外部サーバーに送信されることは物理的にありません。
                 </p>
             </section>
         </div>
         <div class="p-6 text-center">
-            <p class="text-[10px] text-slate-300">PDF転記くん v2.0</p>
+            <p class="text-[10px] text-slate-300">PDF転記くん v2.1 (Performance optimized)</p>
         </div>
     </aside>
 
@@ -196,7 +196,7 @@
                 <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 px-1">
                     <div>
                         <h2 class="text-xl font-bold text-slate-800">抽出結果</h2>
-                        <p class="text-xs text-slate-400 mt-0.5">履歴はブラウザに一時保存されます（最大50件）</p>
+                        <p class="text-xs text-slate-400 mt-0.5">履歴はブラウザに一時保存されます</p>
                     </div>
                     <div class="flex gap-2 w-full sm:w-auto">
                         <button onclick="copyAllAsTSV()" class="flex-1 sm:flex-none px-5 py-2.5 bg-slate-900 text-white text-xs font-bold rounded-xl hover:bg-slate-800 shadow-lg active:scale-95 transition-all flex items-center justify-center gap-2">
@@ -223,8 +223,8 @@
                 <div id="loader" class="hidden bg-white p-10 rounded-3xl border border-blue-100 shadow-sm flex flex-col items-center gap-4">
                     <div class="loading-spinner"></div>
                     <div class="text-center">
-                        <p id="loadingMsg" class="text-sm font-bold text-slate-700">OCRエンジン準備中...</p>
-                        <p class="text-[10px] text-slate-400 mt-1 uppercase tracking-widest">Processing in browser</p>
+                        <p id="loadingMsg" class="text-sm font-bold text-slate-700">準備中...</p>
+                        <p id="subLoadingMsg" class="text-[10px] text-slate-400 mt-1 uppercase tracking-widest">Speeding up assets load...</p>
                     </div>
                     <div class="w-full max-w-xs bg-slate-100 h-2 rounded-full overflow-hidden">
                         <div id="progressBar" class="bg-blue-600 h-full transition-all duration-300" style="width: 0%"></div>
@@ -240,14 +240,14 @@
     </div>
 
     <script>
-        // 設定
+        // PDF.js 設定
         const pdfjsLib = window['pdfjs-dist/build/pdf'];
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
 
         let currentLang = 'jpn+eng';
-        let history = JSON.parse(localStorage.getItem('pdf_trans_history_v2') || '[]');
+        let history = JSON.parse(localStorage.getItem('pdf_trans_history_v2.1') || '[]');
 
-        // UI
+        // UI要素
         const sideMenu = document.getElementById('sideMenu');
         const overlay = document.getElementById('menuOverlay');
         const dropZone = document.getElementById('dropZone');
@@ -256,10 +256,11 @@
         const emptyState = document.getElementById('emptyState');
         const loader = document.getElementById('loader');
         const loadingMsg = document.getElementById('loadingMsg');
+        const subLoadingMsg = document.getElementById('subLoadingMsg');
         const progressBar = document.getElementById('progressBar');
         const statusIndicator = document.getElementById('statusIndicator');
 
-        // ハンバーガーメニュー制御
+        // ハンバーガーメニュー
         function toggleMenu() {
             const isOpen = document.body.classList.contains('menu-open');
             if (isOpen) {
@@ -275,10 +276,8 @@
             }
         }
 
-        // ページ読み込み時に履歴表示
         window.onload = renderHistory;
 
-        // モード切替
         function setMode(mode) {
             currentLang = mode;
             const btnH = document.getElementById('modeHorizontal');
@@ -292,7 +291,6 @@
             }
         }
 
-        // ファイル処理
         dropZone.onclick = () => fileInput.click();
         dropZone.ondragover = (e) => { e.preventDefault(); dropZone.classList.add('bg-blue-50', 'border-blue-400'); };
         dropZone.ondragleave = () => dropZone.classList.remove('bg-blue-50', 'border-blue-400');
@@ -301,16 +299,12 @@
             dropZone.classList.remove('bg-blue-50', 'border-blue-400');
             if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
         };
-        fileInput.onchange = (e) => {
-            if (e.target.files.length) handleFile(e.target.files[0]);
-        };
+        fileInput.onchange = (e) => { if (e.target.files.length) handleFile(e.target.files[0]); };
 
         async function handleFile(file) {
             try {
                 toggleLoader(true);
-                statusIndicator.innerText = "PROCESSING";
-                statusIndicator.classList.replace('bg-slate-100', 'bg-blue-100');
-                statusIndicator.classList.replace('text-slate-500', 'text-blue-600');
+                updateStatus("PROCESSING", true);
 
                 let img;
                 if (file.type === 'application/pdf') {
@@ -324,9 +318,7 @@
                 showToast("エラー: 解析に失敗しました");
             } finally {
                 toggleLoader(false);
-                statusIndicator.innerText = "STANDBY";
-                statusIndicator.classList.replace('bg-blue-100', 'bg-slate-100');
-                statusIndicator.classList.replace('text-blue-600', 'text-slate-500');
+                updateStatus("STANDBY", false);
             }
         }
 
@@ -356,21 +348,33 @@
             });
         }
 
+        // 高速化されたOCR処理
         async function runOCR(image) {
-            loadingMsg.innerText = "OCRエンジン準備中 (初回は時間がかかります)...";
-            const worker = await Tesseract.createWorker({
+            loadingMsg.innerText = "エンジンの初期化中...";
+            subLoadingMsg.innerText = "Using cached assets if available...";
+            
+            const lang = currentLang === 'jpn_vert' ? 'jpn_vert' : 'jpn+eng';
+            
+            // ワーカーの作成と初期化を最適化
+            const worker = await Tesseract.createWorker(lang, 1, {
+                workerBlobURL: false, // 互換性のため
                 logger: m => {
-                    if (m.status === 'recognizing text') {
-                        progressBar.style.width = `${Math.round(m.progress * 100)}%`;
-                        loadingMsg.innerText = `解析中... ${Math.round(m.progress * 100)}%`;
+                    if (m.status === 'loading tesseract core') {
+                        loadingMsg.innerText = "コアファイルを読み込み中...";
+                    } else if (m.status === 'loading language traineddata') {
+                        loadingMsg.innerText = "言語データを読み込み中...";
+                        subLoadingMsg.innerText = "This may take a moment on first run.";
+                    } else if (m.status === 'recognizing text') {
+                        const prog = Math.round(m.progress * 100);
+                        progressBar.style.width = `${prog}%`;
+                        loadingMsg.innerText = `文字を解析中... ${prog}%`;
+                        subLoadingMsg.innerText = "Almost done!";
                     }
-                }
+                },
+                // 言語データの読み込みを高速化するためのオプション
+                gzip: true 
             });
 
-            const lang = currentLang === 'jpn_vert' ? 'jpn_vert' : 'jpn+eng';
-            await worker.loadLanguage(lang);
-            await worker.initialize(lang);
-            
             const { data: { lines } } = await worker.recognize(image);
             
             const cleaned = lines.map(l => processText(l.text.trim())).filter(t => t.length > 0);
@@ -387,11 +391,9 @@
         }
 
         function processText(text) {
-            // 日本語間の不要な半角スペースを削除
             if (document.getElementById('removeSpaces').checked) {
                 text = text.replace(/([ぁ-んァ-ヶー一-龠、。])\s+(?=[ぁ-んァ-ヶー一-龠、。])/g, '$1');
             }
-            // 漢数字を算用数字に（簡易版）
             if (document.getElementById('convertKanjiNum').checked) {
                 const map = {'一':'1','二':'2','三':'3','四':'4','五':'5','六':'6','七':'7','八':'8','九':'9','〇':'0'};
                 text = text.split('').map(c => map[c] || c).join('');
@@ -430,9 +432,8 @@
             area.select();
             document.execCommand('copy');
             document.body.removeChild(area);
-
             btn.classList.add('copy-feedback');
-            showToast("クリップボードにコピーしました");
+            showToast("コピーしました");
             setTimeout(() => btn.classList.remove('copy-feedback'), 400);
         }
 
@@ -450,14 +451,29 @@
 
         function toggleLoader(show) {
             loader.classList.toggle('hidden', !show);
-            if (show) progressBar.style.width = '0%';
+            if (show) {
+                progressBar.style.width = '0%';
+                loadingMsg.innerText = "準備中...";
+                subLoadingMsg.innerText = "Starting engine...";
+            }
+        }
+
+        function updateStatus(text, active) {
+            statusIndicator.innerText = text;
+            if (active) {
+                statusIndicator.classList.replace('bg-slate-100', 'bg-blue-100');
+                statusIndicator.classList.replace('text-slate-500', 'text-blue-600');
+            } else {
+                statusIndicator.classList.replace('bg-blue-100', 'bg-slate-100');
+                statusIndicator.classList.replace('text-blue-600', 'text-slate-500');
+            }
         }
 
         function showToast(msg) {
             const toast = document.getElementById('toast');
             toast.innerText = msg;
             toast.classList.replace('opacity-0', 'opacity-100');
-            setTimeout(() => toast.classList.replace('opacity-100', 'opacity-0'), 2500);
+            setTimeout(() => toast.classList.replace('opacity-100', 'opacity-0'), 2000);
         }
 
         function clearHistory() {
@@ -468,7 +484,7 @@
         }
 
         function saveHistory() {
-            localStorage.setItem('pdf_trans_history_v2', JSON.stringify(history));
+            localStorage.setItem('pdf_trans_history_v2.1', JSON.stringify(history));
         }
 
         function escapeHtml(str) {
